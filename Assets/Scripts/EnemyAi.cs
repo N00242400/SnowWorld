@@ -122,11 +122,18 @@ public class EnemyAI : MonoBehaviour
     }
 
     // Follow the player when they are detected
+        
     void ChasePlayer()
     {
         agent.isStopped = false;
-        agent.SetDestination(player.position);
+
+        // Keep the enemy moving towards the player
+        if (!agent.pathPending)
+        {
+            agent.SetDestination(player.position);
+        }
     }
+
 
     // Stop moving and damage the player
     void AttackPlayer()
