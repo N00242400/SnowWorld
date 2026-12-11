@@ -1,9 +1,11 @@
+
 using UnityEngine;
 using UnityEngine.AI;
+using System.Collections;
 
 public class EnemyAI : MonoBehaviour
 {
-    // Different behaviours the enemy can switch between
+    // Enemy behaviour states
     private enum EnemyState
     {
         Patrol,
@@ -12,157 +14,254 @@ public class EnemyAI : MonoBehaviour
         Die
     }
 
-    // starts by patrolling
     private EnemyState currentState = EnemyState.Patrol;
 
     [Header("Enemy Settings")]
     public Transform player;
     public float detectionRange = 15f;
-    public float attackRange = 2f;
+    public float attackRange = 2.5f;
     public int damage = 10;
     public float attackCooldown = 2f;
 
+    [Header("Movement Settings")]
+    public float patrolSpeed = 1.5f;
+    public float chaseSpeed = 3.5f;
+    public float stoppingDistance = 1.2f;
+    public float turnSpeed = 360f;
+
     [Header("Patrol Settings")]
     public Transform[] patrolPoints;
+
     private int currentPatrolPoint = 0;
 
     private NavMeshAgent agent;
     private PlayerHealth playerHealth;
     private float nextAttackTime;
 
-    // ser up the enemy when the game starts
+    private bool patrolStarted = false;
+    private Vector3 lastDestination;
+
     void Start()
     {
         agent = GetComponent<NavMeshAgent>();
+
+        if (agent == null)
+        {
+            Debug.LogError("Enemy needs a NavMeshAgent!");
+            enabled = false;
+            return;
+        }
+
+        agent.angularSpeed = turnSpeed;
+        agent.updateRotation = true;
 
         if (player != null)
         {
             playerHealth = player.GetComponent<PlayerHealth>();
         }
 
+        // Start patrolling towards the first patrol point
         Patrol();
     }
 
-    // Check the player's distance and choose an enemy state
     void Update()
-{
-    // Stop enemy behaviour while the game is paused
-    if (Time.timeScale == 0f)
-        return;
-
-    // Stop running AI if the enemy is dead
-    if (currentState == EnemyState.Die)
-        return;
-
-    if (player == null)
-        return;
-
-    float distance = Vector3.Distance(
-        transform.position,
-        player.position
-    );
-
-    // Decide which state the enemy should enter
-    if (distance <= attackRange)
     {
-        currentState = EnemyState.Attack;
+        // Stop while paused
+        if (Time.timeScale == 0f)
+            return;
+
+        if (currentState == EnemyState.Die)
+            return;
+
+        if (player == null || !agent.isOnNavMesh)
+            return;
+
+        // Calculate horizontal distance to player
+        Vector3 difference = player.position - transform.position;
+        difference.y = 0f;
+
+        float distance = difference.magnitude;
+
+        // Choose enemy state
+        if (distance <= attackRange)
+        {
+            currentState = EnemyState.Attack;
+        }
+        else if (distance <= detectionRange)
+        {
+            currentState = EnemyState.Chase;
+        }
+        else
+        {
+            currentState = EnemyState.Patrol;
+        }
+
+        // Run current behaviour
+        switch (currentState)
+        {
+            case EnemyState.Patrol:
+                Patrol();
+                break;
+
+            case EnemyState.Chase:
+                ChasePlayer();
+                break;
+
+            case EnemyState.Attack:
+                AttackPlayer();
+                break;
+
+            case EnemyState.Die:
+                break;
+        }
     }
-    else if (distance <= detectionRange)
-    {
-        currentState = EnemyState.Chase;
-    }
-    else
-    {
-        currentState = EnemyState.Patrol;
-    }
 
-    // Run the behaviour for the current state
-    switch (currentState)
-    {
-        case EnemyState.Patrol:
-            Patrol();
-            break;
-
-        case EnemyState.Chase:
-            ChasePlayer();
-            break;
-
-        case EnemyState.Attack:
-            AttackPlayer();
-            break;
-
-        case EnemyState.Die:
-            break;
-    }
-}
-
-
+    // Patrol between assigned points
     void Patrol()
     {
         agent.isStopped = false;
+        agent.speed = patrolSpeed;
+        agent.stoppingDistance = 0.3f;
 
-        if (patrolPoints.Length == 0)
+        if (patrolPoints == null || patrolPoints.Length == 0)
             return;
 
+        // Set the first patrol destination
+        if (!patrolStarted)
+        {
+            patrolStarted = true;
+            currentPatrolPoint = 0;
+
+            SetDestination(patrolPoints[currentPatrolPoint].position);
+            return;
+        }
+
+        // Move to the next patrol point when reached
         if (!agent.pathPending &&
             agent.remainingDistance <= 0.5f)
         {
             currentPatrolPoint++;
 
-            // Return to the first point after the last one
             if (currentPatrolPoint >= patrolPoints.Length)
             {
                 currentPatrolPoint = 0;
             }
 
-            agent.SetDestination(
-                patrolPoints[currentPatrolPoint].position
-            );
+            SetDestination(patrolPoints[currentPatrolPoint].position);
         }
     }
 
-    // Follow the player when they are detected
-        
+    // Chase directly towards the player
     void ChasePlayer()
     {
         agent.isStopped = false;
+        agent.speed = chaseSpeed;
+        agent.stoppingDistance = stoppingDistance;
 
-        // Keep the enemy moving towards the player
-        if (!agent.pathPending)
-        {
-            agent.SetDestination(player.position);
-        }
+        agent.SetDestination(player.position);
     }
 
-
-    // Stop moving and damage the player
+    // Stop, face the player and attack
     void AttackPlayer()
     {
         agent.isStopped = true;
+        agent.ResetPath();
 
-        // Only attack when the cooldown has finished
+        // Turn towards the player
+        Vector3 direction = player.position - transform.position;
+        direction.y = 0f;
+
+        if (direction.sqrMagnitude > 0.001f)
+        {
+            Quaternion targetRotation =
+                Quaternion.LookRotation(direction);
+
+            transform.rotation = Quaternion.RotateTowards(
+                transform.rotation,
+                targetRotation,
+                turnSpeed * Time.deltaTime
+            );
+        }
+
+        // Damage player after cooldown
         if (Time.time >= nextAttackTime)
         {
             if (playerHealth != null)
             {
                 playerHealth.TakeDamage(damage);
-                Debug.Log("Enemy attacked the player!");
+                Debug.Log("Snowman attacked the player!");
             }
 
             nextAttackTime = Time.time + attackCooldown;
         }
     }
 
- 
+    // Set NavMesh destination
+    void SetDestination(Vector3 destination)
+    {
+        if (agent.isOnNavMesh)
+        {
+            agent.SetDestination(destination);
+            lastDestination = destination;
+        }
+    }
+
+    // Called when enemy dies
     public void EnterDeadState()
     {
         currentState = EnemyState.Die;
 
-        if (agent != null)
+        if (agent != null && agent.isOnNavMesh)
         {
             agent.isStopped = true;
+            agent.ResetPath();
         }
 
         Debug.Log("Enemy entered the Die state!");
     }
+
+
+public void ApplyKnockback(
+    Vector3 direction,
+    float force,
+    float duration
+)
+{
+    if (agent == null || !agent.isOnNavMesh || currentState == EnemyState.Die)
+        return;
+
+    StartCoroutine(KnockbackRoutine(direction, force, duration));
+}
+
+private IEnumerator KnockbackRoutine(
+    Vector3 direction,
+    float force,
+    float duration
+)
+{
+    agent.isStopped = true;
+    agent.ResetPath();
+
+    float elapsed = 0f;
+
+    while (elapsed < duration)
+    {
+        if (agent == null || !agent.isOnNavMesh)
+            yield break;
+
+        Vector3 movement = direction * force * Time.deltaTime;
+
+        agent.Move(movement);
+
+        elapsed += Time.deltaTime;
+
+        yield return null;
+    }
+
+    if (agent != null && agent.isOnNavMesh)
+    {
+        agent.isStopped = false;
+    }
+}
+
 }

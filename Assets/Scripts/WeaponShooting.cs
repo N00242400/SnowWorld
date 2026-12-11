@@ -7,6 +7,13 @@ public class WeaponShooting : MonoBehaviour
     public GameObject snowballPrefab;
     public Transform snowballSpawnPoint;
 
+    [Header("Muzzle Flash")]
+    public ParticleSystem muzzleFlash;
+
+    [Header("Sound Effects")]
+    public AudioSource gunAudio;
+    public AudioSource reloadAudio;
+
     [Header("Ammunition")]
     public int magazineSize = 10;
     public int currentAmmo = 10;
@@ -54,12 +61,31 @@ public class WeaponShooting : MonoBehaviour
         currentAmmo--;
         UpdateAmmoText();
 
+        // Play gunshot sound
+        if (gunAudio != null)
+        {
+            gunAudio.Play();
+        }
+
+        // Play muzzle flash
+        if (muzzleFlash != null)
+        {
+            muzzleFlash.Stop(
+                true,
+                ParticleSystemStopBehavior.StopEmittingAndClear
+            );
+
+            muzzleFlash.Play();
+        }
+
+        // Spawn the snowball
         GameObject snowball = Instantiate(
             snowballPrefab,
             snowballSpawnPoint.position,
             snowballSpawnPoint.rotation
         );
 
+        // Prevent snowball colliding with player
         Collider playerCollider = GetComponent<Collider>();
         Collider snowballCollider = snowball.GetComponent<Collider>();
 
@@ -93,6 +119,12 @@ public class WeaponShooting : MonoBehaviour
         reserveAmmo -= ammoToLoad;
 
         UpdateAmmoText();
+
+        // Play reload sound
+        if (reloadAudio != null)
+        {
+            reloadAudio.Play();
+        }
 
         Debug.Log("Reloaded! Ammo: " + currentAmmo + "/" + reserveAmmo);
     }

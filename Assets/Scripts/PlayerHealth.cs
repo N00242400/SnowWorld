@@ -6,6 +6,9 @@ public class PlayerHealth : MonoBehaviour
     [Header("Player Health")]
     public int health = 100;
 
+    [Header("Damage Sound")]
+    public AudioSource damageAudio;
+
     [Header("Health HUD")]
     public TextMeshProUGUI healthText;
 
@@ -16,6 +19,9 @@ public class PlayerHealth : MonoBehaviour
 
     public void TakeDamage(int damage)
     {
+        if (health <= 0)
+            return;
+
         health -= damage;
 
         if (health < 0)
@@ -24,6 +30,12 @@ public class PlayerHealth : MonoBehaviour
         }
 
         Debug.Log("Player Health: " + health);
+
+        // Play sound when player gets hit
+        if (damageAudio != null)
+        {
+            damageAudio.Play();
+        }
 
         UpdateHealthText();
 

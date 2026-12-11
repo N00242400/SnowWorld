@@ -6,28 +6,34 @@ public class EnemyHealth : MonoBehaviour
     [Header("Enemy Health")]
     public int health = 100;
 
+    [Header("Hit Sound")]
+    public AudioSource hitAudio;
+
+    [Header("Death Sound")]
+    public AudioClip deathSound;
+    public float deathVolume = 1f;
+
     [Header("Death Effect")]
     public GameObject deathEffect;
 
     private bool isDead;
 
-    // Reduce enemy health when it takes damage
     public void TakeDamage(int damage)
     {
         if (isDead)
             return;
 
         health -= damage;
-
-        // Prevent health from going below zero
-        if (health < 0)
-        {
-            health = 0;
-        }
+        health = Mathf.Max(health, 0);
 
         Debug.Log("Enemy Health: " + health);
 
-        // Defeat the enemy when health reaches zero
+        // Play hit sound
+        if (hitAudio != null && health > 0)
+        {
+            hitAudio.Play();
+        }
+
         if (health <= 0)
         {
             Die();
@@ -39,6 +45,17 @@ public class EnemyHealth : MonoBehaviour
         isDead = true;
         Debug.Log("Snowman exploded!");
 
+        // Play death sound independently of the enemy
+        if (deathSound != null)
+        {
+            AudioSource.PlayClipAtPoint(
+                deathSound,
+                transform.position,
+                deathVolume
+            );
+        }
+
+        // Stop enemy AI
         EnemyAI enemyAI = GetComponent<EnemyAI>();
 
         if (enemyAI != null)
@@ -47,6 +64,7 @@ public class EnemyHealth : MonoBehaviour
             enemyAI.enabled = false;
         }
 
+        // Stop navigation
         NavMeshAgent agent = GetComponent<NavMeshAgent>();
 
         if (agent != null)
@@ -55,7 +73,7 @@ public class EnemyHealth : MonoBehaviour
             agent.enabled = false;
         }
 
-        // snow explosion effect
+        // Create snow explosion
         if (deathEffect != null)
         {
             Instantiate(
@@ -65,7 +83,7 @@ public class EnemyHealth : MonoBehaviour
             );
         }
 
-        // Disable the enemy's collider
+        // Disable collider
         Collider enemyCollider = GetComponent<Collider>();
 
         if (enemyCollider != null)
@@ -73,6 +91,7 @@ public class EnemyHealth : MonoBehaviour
             enemyCollider.enabled = false;
         }
 
-        Destroy(gameObject);
+        // Remove enemy quickly
+        Destroy(gameObject, 0.2f);
     }
 }

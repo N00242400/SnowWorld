@@ -1,5 +1,6 @@
-
 using UnityEngine;
+using System.Collections;
+using UnityEngine.AI;
 
 public class SnowballProjectile : MonoBehaviour
 {
@@ -7,6 +8,10 @@ public class SnowballProjectile : MonoBehaviour
     public float speed = 25f;
     public float lifeTime = 3f;
     public int damage = 25;
+
+    [Header("Knockback Settings")]
+    public float knockbackForce = 4f;
+    public float knockbackDuration = 0.25f;
 
     [Header("Impact Effect")]
     public GameObject impactEffect;
@@ -21,7 +26,6 @@ public class SnowballProjectile : MonoBehaviour
     void Start()
     {
         rb.linearVelocity = transform.forward * speed;
-
         Destroy(gameObject, lifeTime);
     }
 
@@ -31,6 +35,7 @@ public class SnowballProjectile : MonoBehaviour
 
         ContactPoint contact = collision.contacts[0];
 
+        // Play impact effect
         if (impactEffect != null)
         {
             GameObject effect = Instantiate(
@@ -49,11 +54,30 @@ public class SnowballProjectile : MonoBehaviour
             Destroy(effect, 2f);
         }
 
+        // Find enemy health
         EnemyHealth enemy = collision.gameObject.GetComponentInParent<EnemyHealth>();
 
         if (enemy != null)
         {
             enemy.TakeDamage(damage);
+
+            // Apply knockback to the snowman
+            EnemyAI enemyAI = enemy.GetComponent<EnemyAI>();
+
+            if (enemyAI != null)
+            {
+                Vector3 knockbackDirection =
+                    enemy.transform.position - transform.position;
+
+                knockbackDirection.y = 0f;
+                knockbackDirection.Normalize();
+
+                enemyAI.ApplyKnockback(
+                    knockbackDirection,
+                    knockbackForce,
+                    knockbackDuration
+                );
+            }
         }
 
         Destroy(gameObject);
