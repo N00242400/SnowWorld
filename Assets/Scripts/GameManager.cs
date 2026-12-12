@@ -20,6 +20,9 @@ public class GameManager : MonoBehaviour
     public Camera mainCamera;
     public Camera playerCamera;
 
+    private AudioListener mainListener;
+    private AudioListener playerListener;
+
     private bool isPaused = false;
     private bool openedFromPause = false;
     private bool isGameOver = false;
@@ -29,25 +32,31 @@ public class GameManager : MonoBehaviour
         Time.timeScale = 0f;
         Cursor.lockState = CursorLockMode.None;
 
-        // Show main menu and background
+        // Get Audio Listeners
+        mainListener = mainCamera.GetComponent<AudioListener>();
+        playerListener = playerCamera.GetComponent<AudioListener>();
+
+       
         mainMenu.SetActive(true);
         background.SetActive(true);
 
-        // Hide other panels
+
         howToPlayPanel.SetActive(false);
         pauseMenuPanel.SetActive(false);
         gameOverPanel.SetActive(false);
 
-        // Hide gameplay objects
+      
         player.SetActive(false);
         gameHUD.SetActive(false);
         crystalText.SetActive(false);
 
-        // Main menu camera
         mainCamera.enabled = true;
         playerCamera.enabled = false;
 
-        // Automatically start gameplay after Try Again
+        mainListener.enabled = true;
+        playerListener.enabled = false;
+
+    
         if (PlayerPrefs.GetInt("RestartGame", 0) == 1)
         {
             PlayerPrefs.DeleteKey("RestartGame");
@@ -57,7 +66,6 @@ public class GameManager : MonoBehaviour
 
     void Update()
     {
-        // ESC pauses or resumes gameplay
         if (player.activeSelf &&
             !isGameOver &&
             Keyboard.current != null &&
@@ -70,7 +78,6 @@ public class GameManager : MonoBehaviour
         }
     }
 
-    // SHOW HOW TO PLAY
     public void ShowHowToPlay()
     {
         openedFromPause = isPaused;
@@ -86,7 +93,6 @@ public class GameManager : MonoBehaviour
         Cursor.lockState = CursorLockMode.None;
     }
 
-    // BACK FROM HOW TO PLAY
     public void BackFromHowToPlay()
     {
         howToPlayPanel.SetActive(false);
@@ -107,7 +113,7 @@ public class GameManager : MonoBehaviour
         Time.timeScale = 0f;
     }
 
-    // START GAME
+
     public void StartGame()
     {
         mainMenu.SetActive(false);
@@ -116,12 +122,17 @@ public class GameManager : MonoBehaviour
         pauseMenuPanel.SetActive(false);
         gameOverPanel.SetActive(false);
 
+        // Switch cameras
+        mainCamera.enabled = false;
+        playerCamera.enabled = true;
+
+        // Switch Audio Listeners
+        mainListener.enabled = false;
+        playerListener.enabled = true;
+
         player.SetActive(true);
         gameHUD.SetActive(true);
         crystalText.SetActive(true);
-
-        mainCamera.enabled = false;
-        playerCamera.enabled = true;
 
         isPaused = false;
         openedFromPause = false;
@@ -131,7 +142,6 @@ public class GameManager : MonoBehaviour
         Cursor.lockState = CursorLockMode.Locked;
     }
 
-    // PAUSE GAME
     public void PauseGame()
     {
         isPaused = true;
@@ -147,7 +157,6 @@ public class GameManager : MonoBehaviour
         Cursor.lockState = CursorLockMode.None;
     }
 
-    // RESUME GAME
     public void ResumeGame()
     {
         isPaused = false;
@@ -165,7 +174,6 @@ public class GameManager : MonoBehaviour
         Cursor.lockState = CursorLockMode.Locked;
     }
 
-    // GAME OVER
     public void GameOver()
     {
         if (isGameOver)
@@ -174,7 +182,6 @@ public class GameManager : MonoBehaviour
         isGameOver = true;
         isPaused = false;
 
-        // Hide other menus and HUD
         mainMenu.SetActive(false);
         howToPlayPanel.SetActive(false);
         pauseMenuPanel.SetActive(false);
@@ -182,19 +189,21 @@ public class GameManager : MonoBehaviour
         gameHUD.SetActive(false);
         crystalText.SetActive(false);
 
-        // Show Game Over screen
         background.SetActive(true);
         gameOverPanel.SetActive(true);
 
-        // Switch to menu camera
+        // Switch cameras
         mainCamera.enabled = true;
         playerCamera.enabled = false;
+
+        // Switch Audio Listeners
+        mainListener.enabled = true;
+        playerListener.enabled = false;
 
         Time.timeScale = 0f;
         Cursor.lockState = CursorLockMode.None;
     }
 
-    // TRY AGAIN
     public void TryAgain()
     {
         PlayerPrefs.SetInt("RestartGame", 1);
@@ -206,14 +215,12 @@ public class GameManager : MonoBehaviour
         );
     }
 
-    // GAME OVER - RETURN TO MAIN MENU
     public void GameOverMainMenu()
     {
         isGameOver = false;
         ReturnToMainMenu();
     }
 
-    // RETURN TO MAIN MENU
     public void ReturnToMainMenu()
     {
         mainMenu.SetActive(true);
@@ -228,6 +235,10 @@ public class GameManager : MonoBehaviour
 
         mainCamera.enabled = true;
         playerCamera.enabled = false;
+
+        // Switch Audio Listeners
+        mainListener.enabled = true;
+        playerListener.enabled = false;
 
         isPaused = false;
         openedFromPause = false;

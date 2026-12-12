@@ -15,6 +15,7 @@ public class GateFinishTrigger : MonoBehaviour
     public GameObject crystalText;
 
     private bool completed = false;
+    private bool playerInside = false;
 
     private void Start()
     {
@@ -26,29 +27,46 @@ public class GateFinishTrigger : MonoBehaviour
 
     private void OnTriggerEnter(Collider other)
     {
-        if (completed)
-            return;
+        if (other.GetComponentInParent<PlayerHealth>() != null)
+        {
+            playerInside = true;
+            CheckMissionComplete();
+        }
+    }
 
-        if (other.GetComponentInParent<PlayerHealth>() == null)
+    private void OnTriggerStay(Collider other)
+    {
+        if (other.GetComponentInParent<PlayerHealth>() != null)
+        {
+            playerInside = true;
+            CheckMissionComplete();
+        }
+    }
+
+    private void OnTriggerExit(Collider other)
+    {
+        if (other.GetComponentInParent<PlayerHealth>() != null)
+        {
+            playerInside = false;
+        }
+    }
+
+    private void CheckMissionComplete()
+    {
+        if (completed || !playerInside)
             return;
 
         if (snowmanSpawner == null || crystalManager == null)
             return;
 
-        // Check all 3 crystals have been collected
+        // Check all crystals
         if (crystalManager.crystalsCollected < crystalManager.totalCrystals)
-        {
-            Debug.Log("Collect all crystals first!");
             return;
-        }
 
-        // Check both snowmen have been defeated
+        // Check both snowmen
         if (snowmanSpawner.spawnedEnemy1 != null ||
             snowmanSpawner.spawnedEnemy2 != null)
-        {
-            Debug.Log("Defeat both snowmen first!");
             return;
-        }
 
         completed = true;
 
@@ -66,25 +84,23 @@ public class GateFinishTrigger : MonoBehaviour
         if (missionCompletePanel != null)
             missionCompletePanel.SetActive(true);
 
-        // Freeze gameplay
         Time.timeScale = 0f;
 
         Debug.Log("MISSION COMPLETE!");
     }
 
-public void ReturnToMainMenu()
-{
-    Time.timeScale = 1f;
+            public void ReturnToMainMenu()
+        {
+            Time.timeScale = 1f;
 
-    if (missionCompletePanel != null)
-        missionCompletePanel.SetActive(false);
+            if (missionCompletePanel != null)
+                missionCompletePanel.SetActive(false);
 
-    GameObject mainMenu = GameObject.Find("MainMenuPanel");
+            GameManager gameManager = FindObjectOfType<GameManager>();
 
-    if (mainMenu != null)
-        mainMenu.SetActive(true);
+            if (gameManager != null)
+                gameManager.ReturnToMainMenu();
 
-    Debug.Log("Returned to Main Menu!");
-}
-
+            Debug.Log("Returned to Main Menu!");
+        }
 }
